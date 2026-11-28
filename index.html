@@ -6,6 +6,9 @@
 <meta name="theme-color" content="#111">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.svg">
 <title>SongScan</title>
 <style>
   :root { --bg:#111; --fg:#f2f2f2; --mute:#9a9a9a; --acc:#ff3d7f; --acc2:#29b6f6; --card:#1d1d1d; }
@@ -23,10 +26,12 @@
   button.primary { background:var(--acc); color:#fff; }
   button.ghost { background:transparent; color:var(--mute); font-weight:500; font-size:16px; padding:10px; }
   .hidden { display:none !important; }
+  #play-wrap { position:relative; width:180px; height:180px; display:flex; align-items:center; justify-content:center; }
   #play { width:180px; height:180px; border-radius:50%; font-size:64px; padding:0; max-width:none;
-    background:var(--acc); color:#fff; display:flex; align-items:center; justify-content:center;
-    box-shadow:0 0 0 10px rgba(255,61,127,.15); }
-  #play.loading { background:#333; box-shadow:none; font-size:20px; }
+    background:var(--acc); color:#fff; display:flex; align-items:center; justify-content:center; }
+  #play.loading { background:#333; font-size:20px; }
+  #ring { position:absolute; top:-12px; left:-12px; width:204px; height:204px; pointer-events:none; transform:rotate(-90deg); }
+  #ring-fill { transition:stroke-dashoffset .25s linear; }
   #progress-wrap { display:flex; align-items:center; gap:10px; width:100%; max-width:320px; }
   #bar { flex:1; height:6px; background:#2a2a2a; border-radius:3px; overflow:hidden; }
   #bar div { height:100%; width:0; background:var(--acc2); transition:width .25s linear; }
@@ -70,11 +75,19 @@
     <h1>Song<span>Scan</span></h1>
     <p class="hint">Karte scannen, Song hören, richtig einordnen.</p>
     <button class="primary" id="startScan">Karte scannen</button>
+    <button class="ghost hidden" id="resume"></button>
   </section>
 
   <section id="player" class="hidden" style="display:contents">
     <div id="cardno"></div>
-    <button id="play" aria-label="Abspielen">▶</button>
+    <div id="play-wrap">
+      <button id="play" aria-label="Abspielen">▶</button>
+      <svg id="ring" viewBox="0 0 204 204" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="102" cy="102" r="92" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="4"/>
+        <circle id="ring-fill" cx="102" cy="102" r="92" fill="none" stroke="#ff3d7f"
+                stroke-width="4" stroke-dasharray="578" stroke-dashoffset="0" stroke-linecap="round"/>
+      </svg>
+    </div>
     <div id="progress-wrap">
       <span id="time-cur" class="time">0:00</span>
       <div id="bar"><div></div></div>
@@ -211,11 +224,14 @@ audio.addEventListener('play', () => { audio.playbackRate = speed; setPlayIcon()
 audio.addEventListener('pause', () => { setPlayIcon(); releaseWakeLock(); });
 audio.addEventListener('ended', () => { setPlayIcon(); releaseWakeLock(); });
 const fmt = s => { const t = Math.max(0, Math.floor(s)); return Math.floor(t/60) + ':' + String(t%60).padStart(2,'0'); };
+const CIRC = 578;
 audio.addEventListener('timeupdate', () => {
   const cur = audio.currentTime, dur = audio.duration || 0;
-  $('bar').firstElementChild.style.width = (dur ? cur / dur * 100 : 0) + '%';
+  const pct = dur ? cur / dur : 0;
+  $('bar').firstElementChild.style.width = (pct * 100) + '%';
   $('time-cur').textContent = fmt(cur);
   $('time-rem').textContent = fmt(dur - cur);
+  $('ring-fill').style.strokeDashoffset = CIRC * pct;
 });
 
 // iOS: Audio muss einmal durch einen Tipp "freigeschaltet" werden
@@ -240,6 +256,8 @@ async function loadCard(no) {
   $('bar').firstElementChild.style.width = '0';
   $('time-cur').textContent = '0:00';
   $('time-rem').textContent = '0:30';
+  $('ring-fill').style.strokeDashoffset = '0';
+  localStorage.setItem('lastCard', no);
   audio.pause();
   const btn = $('play');
   btn.classList.add('loading'); btn.textContent = 'lädt…'; btn.disabled = true;
@@ -371,6 +389,15 @@ $('manual').onsubmit = e => {
   stopScan();
   loadCard(no);
 };
+
+// Zuletzt gespielte Karte wiederherstellen
+const _last = localStorage.getItem('lastCard');
+if (_last && SONGS[_last]) {
+  const btn = $('resume');
+  btn.textContent = 'Zuletzt: Karte ' + parseInt(_last, 10);
+  btn.classList.remove('hidden');
+  btn.onclick = () => loadCard(_last);
+}
 
 show('home');
 </script>
