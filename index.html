@@ -27,8 +27,12 @@
     background:var(--acc); color:#fff; display:flex; align-items:center; justify-content:center;
     box-shadow:0 0 0 10px rgba(255,61,127,.15); }
   #play.loading { background:#333; box-shadow:none; font-size:20px; }
-  #bar { width:100%; max-width:320px; height:6px; background:#2a2a2a; border-radius:3px; overflow:hidden; }
+  #progress-wrap { display:flex; align-items:center; gap:10px; width:100%; max-width:320px; }
+  #bar { flex:1; height:6px; background:#2a2a2a; border-radius:3px; overflow:hidden; }
   #bar div { height:100%; width:0; background:var(--acc2); transition:width .25s linear; }
+  .time { font-size:13px; color:var(--mute); font-variant-numeric:tabular-nums; min-width:32px; }
+  #time-cur { text-align:left; }
+  #time-rem { text-align:right; }
   #cardno { font-size:14px; color:var(--mute); letter-spacing:1px; }
   #reveal { background:var(--card); border-radius:14px; padding:16px; width:100%; max-width:320px; }
   #reveal .t { font-size:20px; font-weight:700; }
@@ -46,6 +50,18 @@
     background:#1a1a1a; color:var(--fg); min-width:0; }
   #manual button { width:auto; padding:12px 16px; font-size:16px; }
   #msg { color:#ffb74d; font-size:15px; min-height:20px; max-width:320px; }
+  #menu-btn { position:fixed; top:14px; right:14px; z-index:100; background:var(--card); border:0;
+    border-radius:10px; width:44px; height:44px; font-size:20px; color:var(--fg); cursor:pointer;
+    display:flex; align-items:center; justify-content:center; }
+  #menu-panel { position:fixed; top:64px; right:14px; z-index:99; background:#222; border-radius:14px;
+    padding:16px; min-width:190px; box-shadow:0 4px 24px rgba(0,0,0,.55); }
+  .menu-section { margin-bottom:14px; }
+  .menu-section:last-child { margin-bottom:0; }
+  .menu-label { font-size:11px; color:var(--mute); letter-spacing:1px; text-transform:uppercase; margin-bottom:8px; }
+  .menu-row { display:flex; gap:8px; }
+  .menu-opt { flex:1; padding:10px; font-size:15px; border-radius:10px; background:var(--card);
+    color:var(--mute); border:0; cursor:pointer; font:inherit; font-weight:600; }
+  .menu-opt.active { background:var(--acc); color:#fff; }
 </style>
 </head>
 <body>
@@ -53,23 +69,45 @@
   <section id="home" class="hidden" style="display:contents">
     <h1>Song<span>Scan</span></h1>
     <p class="hint">Karte scannen, Song hören, richtig einordnen.</p>
-    <button class="primary" id="startScan">📷 Karte scannen</button>
+    <button class="primary" id="startScan">Karte scannen</button>
   </section>
 
   <section id="player" class="hidden" style="display:contents">
     <div id="cardno"></div>
     <button id="play" aria-label="Abspielen">▶</button>
-    <div id="bar"><div></div></div>
+    <div id="progress-wrap">
+      <span id="time-cur" class="time">0:00</span>
+      <div id="bar"><div></div></div>
+      <span id="time-rem" class="time">0:30</span>
+    </div>
     <div id="msg"></div>
     <div class="row">
-      <button id="restart">⟲ Von vorne</button>
-      <button id="showBtn">👁 Auflösen</button>
+      <button id="restart" aria-label="Von vorne">⟲</button>
+      <button id="showBtn" aria-label="Auflösen">👁</button>
     </div>
     <div id="reveal" class="hidden"><div class="t"></div><div class="a"></div></div>
-    <button class="primary" id="next">📷 Nächste Karte</button>
+    <button class="primary" id="next">Nächste Karte</button>
     <button class="ghost hidden" id="fallback">Kein Vorschau-Song gefunden – auf YouTube suchen (zeigt den Titel!)</button>
   </section>
 </main>
+
+<button id="menu-btn" aria-label="Menü">☰</button>
+<div id="menu-panel" class="hidden">
+  <div class="menu-section">
+    <div class="menu-label">Modus</div>
+    <div class="menu-row">
+      <button class="menu-opt active" data-group="mode" data-val="30s">30 Sek.</button>
+      <button class="menu-opt" data-group="mode" data-val="full">Alles</button>
+    </div>
+  </div>
+  <div class="menu-section">
+    <div class="menu-label">Geschwindigkeit</div>
+    <div class="menu-row">
+      <button class="menu-opt active" data-group="speed" data-val="1">1×</button>
+      <button class="menu-opt" data-group="speed" data-val="2">2×</button>
+    </div>
+  </div>
+</div>
 
 <div id="scanner" class="hidden">
   <video id="video" playsinline muted></video>
@@ -97,6 +135,7 @@ const audio = $('audio');
 const cache = {};          // Kartennummer -> Vorschau-URL (oder null)
 let current = null;        // aktuelle Kartennummer
 let stream = null, scanning = false;
+let mode = '30s', speed = 1;
 
 function show(view) {
   $('home').classList.toggle('hidden', view !== 'home');
@@ -161,12 +200,22 @@ function setPlayIcon() {
   $('play').textContent = audio.paused ? '▶' : '❚❚';
   $('play').setAttribute('aria-label', audio.paused ? 'Abspielen' : 'Pause');
 }
-audio.addEventListener('play', setPlayIcon);
-audio.addEventListener('pause', setPlayIcon);
-audio.addEventListener('ended', setPlayIcon);
+let wakeLock = null;
+async function acquireWakeLock() {
+  if (!('wakeLock' in navigator) || wakeLock) return;
+  try { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } catch(e) {}
+}
+function releaseWakeLock() { if (wakeLock) { wakeLock.release(); wakeLock = null; } }
+
+audio.addEventListener('play', () => { audio.playbackRate = speed; setPlayIcon(); acquireWakeLock(); });
+audio.addEventListener('pause', () => { setPlayIcon(); releaseWakeLock(); });
+audio.addEventListener('ended', () => { setPlayIcon(); releaseWakeLock(); });
+const fmt = s => { const t = Math.max(0, Math.floor(s)); return Math.floor(t/60) + ':' + String(t%60).padStart(2,'0'); };
 audio.addEventListener('timeupdate', () => {
-  const p = audio.duration ? audio.currentTime / audio.duration * 100 : 0;
-  $('bar').firstElementChild.style.width = p + '%';
+  const cur = audio.currentTime, dur = audio.duration || 0;
+  $('bar').firstElementChild.style.width = (dur ? cur / dur * 100 : 0) + '%';
+  $('time-cur').textContent = fmt(cur);
+  $('time-rem').textContent = fmt(dur - cur);
 });
 
 // iOS: Audio muss einmal durch einen Tipp "freigeschaltet" werden
@@ -189,9 +238,20 @@ async function loadCard(no) {
   $('fallback').classList.add('hidden');
   $('msg').textContent = '';
   $('bar').firstElementChild.style.width = '0';
+  $('time-cur').textContent = '0:00';
+  $('time-rem').textContent = '0:30';
   audio.pause();
   const btn = $('play');
   btn.classList.add('loading'); btn.textContent = 'lädt…'; btn.disabled = true;
+
+  if (mode === 'full') {
+    btn.classList.remove('loading'); btn.disabled = false;
+    btn.textContent = '✕';
+    $('msg').textContent = 'Modus „Alles": ganzen Song auf YouTube öffnen.';
+    $('fallback').textContent = 'Ganzen Song auf YouTube öffnen (zeigt den Titel!)';
+    $('fallback').classList.remove('hidden');
+    return;
+  }
 
   const url = await findPreview(no);
   if (current !== no) return;              // inzwischen nächste Karte gescannt
@@ -199,6 +259,7 @@ async function loadCard(no) {
   if (!url) {
     btn.textContent = '✕';
     $('msg').textContent = 'Für diese Karte wurde keine Vorschau gefunden.';
+    $('fallback').textContent = 'Kein Vorschau-Song gefunden – auf YouTube suchen (zeigt den Titel!)';
     $('fallback').classList.remove('hidden');
     return;
   }
@@ -281,6 +342,22 @@ function tick(ts) {
   stopScan();
   loadCard(r.no);
 }
+
+// ---------- Hamburger-Menü ----------
+const menuBtn = $('menu-btn'), menuPanel = $('menu-panel');
+menuBtn.onclick = e => { e.stopPropagation(); menuPanel.classList.toggle('hidden'); };
+document.addEventListener('click', () => menuPanel.classList.add('hidden'));
+menuPanel.addEventListener('click', e => e.stopPropagation());
+document.querySelectorAll('.menu-opt').forEach(btn => {
+  btn.onclick = () => {
+    const g = btn.dataset.group, v = btn.dataset.val;
+    document.querySelectorAll(`.menu-opt[data-group="${g}"]`).forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    if (g === 'mode') mode = v;
+    if (g === 'speed') { speed = parseFloat(v); if (!audio.paused) audio.playbackRate = speed; }
+    menuPanel.classList.add('hidden');
+  };
+});
 
 $('startScan').onclick = startScan;
 $('next').onclick = startScan;
