@@ -32,7 +32,7 @@
     background:var(--acc); color:#fff; display:flex; align-items:center; justify-content:center; }
   #play.loading { background:#333; font-size:20px; }
   #ring { position:absolute; top:-12px; left:-12px; width:204px; height:204px; pointer-events:none; transform:rotate(-90deg); }
-  #ring-fill { transition:stroke-dashoffset .25s linear; }
+  #ring-fill { transition:stroke-dashoffset .25s linear; stroke:var(--acc2); }
   #progress-wrap { display:flex; align-items:center; gap:10px; width:100%; max-width:320px; }
   #bar { flex:1; height:6px; background:#2a2a2a; border-radius:3px; overflow:hidden; }
   #bar div { height:100%; width:0; background:var(--acc2); transition:width .25s linear; }
@@ -85,7 +85,7 @@
       <button id="play" aria-label="Abspielen">▶</button>
       <svg id="ring" viewBox="0 0 204 204" xmlns="http://www.w3.org/2000/svg">
         <circle cx="102" cy="102" r="92" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="4"/>
-        <circle id="ring-fill" cx="102" cy="102" r="92" fill="none" stroke="#ff3d7f"
+        <circle id="ring-fill" cx="102" cy="102" r="92" fill="none"
                 stroke-width="4" stroke-dasharray="578" stroke-dashoffset="0" stroke-linecap="round"/>
       </svg>
     </div>
