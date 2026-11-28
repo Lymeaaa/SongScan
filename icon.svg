@@ -6,9 +6,4 @@
   <!-- White sound wave -->
   <path d="M100,256 C120,186 156,186 176,256 S216,326 256,256 S296,186 336,256 S376,326 412,256"
         fill="none" stroke="white" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
-  <!-- QR corner brackets -->
-  <path d="M52,88 L52,52 L88,52"   fill="none" stroke="#ff3d7f" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M424,52 L460,52 L460,88" fill="none" stroke="#ff3d7f" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M52,424 L52,460 L88,460" fill="none" stroke="#ff3d7f" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M460,424 L460,460 L424,460" fill="none" stroke="#ff3d7f" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
