@@ -303,7 +303,8 @@ $('restart').onclick = () => { if (audio.src) { audio.currentTime = 0; audio.pla
 $('showBtn').onclick = () => $('reveal').classList.toggle('hidden');
 $('fallback').onclick = () => {
   const s = SONGS[current];
-  window.open('https://www.youtube.com/results?search_query=' + encodeURIComponent(s.a + ' ' + s.t), '_blank');
+  const url = s.y || 'https://www.youtube.com/results?search_query=' + encodeURIComponent(s.a + ' ' + s.t);
+  window.open(url, '_blank');
 };
 
 // ---------- QR-Scanner ----------
