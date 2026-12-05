@@ -469,8 +469,8 @@ document.querySelectorAll('.menu-opt').forEach(btn => {
     const g = btn.dataset.group, v = btn.dataset.val;
     document.querySelectorAll(`.menu-opt[data-group="${g}"]`).forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
-    if (g === 'mode') mode = v;
-    if (g === 'speed') { speed = parseFloat(v); if (!audio.paused) audio.playbackRate = speed; }
+    if (g === 'mode') { mode = v; localStorage.setItem('mode', v); }
+    if (g === 'speed') { speed = parseFloat(v); localStorage.setItem('speed', v); if (!audio.paused) audio.playbackRate = speed; }
     if (g === 'theme') { document.documentElement.classList.toggle('light', v === 'light'); localStorage.setItem('theme', v); }
     if (g === 'edition') { edition = v; localStorage.setItem('edition', v); }
     if (g === 'source') {
@@ -496,28 +496,20 @@ $('manual').onsubmit = e => {
   loadCard(no);
 };
 
-// Theme wiederherstellen
-if (localStorage.getItem('theme') === 'light') {
-  document.documentElement.classList.add('light');
-  document.querySelector('.menu-opt[data-group="theme"][data-val="light"]').classList.add('active');
-  document.querySelector('.menu-opt[data-group="theme"][data-val="dark"]').classList.remove('active');
-}
+// Einstellungen wiederherstellen
+(function restoreSettings() {
+  const set = (group, val) => {
+    document.querySelectorAll(`.menu-opt[data-group="${group}"]`).forEach(b => b.classList.remove('active'));
+    const el = document.querySelector(`.menu-opt[data-group="${group}"][data-val="${val}"]`);
+    if (el) el.classList.add('active');
+  };
+  const m = localStorage.getItem('mode'); if (m) { mode = m; set('mode', m); }
+  const sp = localStorage.getItem('speed'); if (sp) { speed = parseFloat(sp); set('speed', sp); }
+  const th = localStorage.getItem('theme'); if (th) { document.documentElement.classList.toggle('light', th === 'light'); set('theme', th); }
+  const sr = localStorage.getItem('source'); if (sr) { source = sr; set('source', sr); }
+  const ed = localStorage.getItem('edition'); if (ed) { edition = ed; set('edition', ed); }
+})();
 
-// Vorschau-Quelle wiederherstellen
-const _source = localStorage.getItem('source');
-if (_source && _source !== 'preview') {
-  source = _source;
-  document.querySelector(`.menu-opt[data-group="source"][data-val="${_source}"]`).classList.add('active');
-  document.querySelector('.menu-opt[data-group="source"][data-val="preview"]').classList.remove('active');
-}
-
-// Edition wiederherstellen
-const _edition = localStorage.getItem('edition');
-if (_edition && _edition !== 'de01') {
-  edition = _edition;
-  document.querySelector(`.menu-opt[data-group="edition"][data-val="${_edition}"]`).classList.add('active');
-  document.querySelector('.menu-opt[data-group="edition"][data-val="de01"]').classList.remove('active');
-}
 
 // Zuletzt gespielte Karte wiederherstellen
 const _last = localStorage.getItem('lastCard');
