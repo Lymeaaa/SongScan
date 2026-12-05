@@ -340,13 +340,14 @@ async function loadCard(no) {
   localStorage.setItem('lastCard', no);
   audio.pause();
   clearYTTimer();
-  if (ytPlayer && source !== 'youtube' && typeof ytPlayer.pauseVideo === 'function') ytPlayer.pauseVideo();
-  $('play-wrap').classList.toggle('hidden', source === 'youtube');
-  $('yt-wrap').classList.toggle('hidden', source !== 'youtube');
+  if (ytPlayer && typeof ytPlayer.pauseVideo === 'function') ytPlayer.pauseVideo();
+  const useYT = source === 'youtube' || mode === 'full';
+  $('play-wrap').classList.toggle('hidden', useYT);
+  $('yt-wrap').classList.toggle('hidden', !useYT);
   const btn = $('play');
   btn.classList.add('loading'); btn.textContent = 'lädt…'; btn.disabled = true;
 
-  if (source === 'youtube') {
+  if (useYT) {
     btn.classList.remove('loading'); btn.disabled = false;
     const ytId = YT_LINKS[no];
     if (!ytId) {
@@ -354,15 +355,6 @@ async function loadCard(no) {
       return;
     }
     initYTPlayer(ytId);
-    return;
-  }
-
-  if (mode === 'full') {
-    btn.classList.remove('loading'); btn.disabled = false;
-    btn.textContent = '✕';
-    $('msg').textContent = 'Modus „Alles": ganzen Song auf YouTube öffnen.';
-    $('fallback').textContent = 'Ganzen Song auf YouTube öffnen (zeigt den Titel!)';
-    $('fallback').classList.remove('hidden');
     return;
   }
 
@@ -483,7 +475,7 @@ document.querySelectorAll('.menu-opt').forEach(btn => {
     if (g === 'edition') { edition = v; localStorage.setItem('edition', v); }
     if (g === 'source') {
       source = v; localStorage.setItem('source', v);
-      if (v !== 'youtube' && ytPlayer && typeof ytPlayer.pauseVideo === 'function') { ytPlayer.pauseVideo(); clearYTTimer(); }
+      if (v !== 'youtube' && mode !== 'full' && ytPlayer && typeof ytPlayer.pauseVideo === 'function') { ytPlayer.pauseVideo(); clearYTTimer(); }
       if (current) loadCard(current);
     }
     menuPanel.classList.add('hidden');
