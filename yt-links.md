@@ -76,7 +76,7 @@ YouTube-Link eintragen und committen. Leer lassen = automatische Suche.
 | 70 | Le Freak - 2018 Remaster                                                                            | CHIC | https://www.youtube.com/watch?v=RAYQTfFh4xk |
 | 71 | Haus am See                                                                                         | Peter Fox | https://www.youtube.com/watch?v=W7qNU5Yyk2U |
 | 72 | Poker Face                                                                                          | Lady Gaga | https://www.youtube.com/watch?v=z0RYpnLT9mA |
-| 73 | It's a Heartache                                                                                    | Bonnie Tyler | https://www.youtube.com/watch?v=CrJwrxgdVnU |
+| 73 | It's a Heartache                                                                                    | Bonnie Tyler | https://www.youtube.com/watch?v=iqFlikJKVvk |
 | 74 | Johnny B. Goode                                                                                     | Chuck Berry | https://www.youtube.com/watch?v=_SYl2wTNM-w |
 | 75 | White Wedding                                                                                       | Billy Idol | https://www.youtube.com/watch?v=o5oTrvdNoP4 |
 | 76 | Rigoletto: "La Donna E' Mobile"                                                                     | Enrico Caruso | https://www.youtube.com/watch?v=9voTypooHJo&list=RD9voTypooHJo&start_radio=1 |
