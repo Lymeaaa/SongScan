@@ -68,6 +68,8 @@
   .menu-opt { flex:1; padding:10px; font-size:15px; border-radius:10px; background:var(--card);
     color:var(--mute); border:0; cursor:pointer; font:inherit; font-weight:600; }
   .menu-opt.active { background:var(--acc); color:#fff; }
+  #yt-wrap { width:100%; max-width:320px; border-radius:14px; overflow:hidden; aspect-ratio:16/9; background:#000; }
+  #yt-wrap iframe { width:100% !important; height:100% !important; display:block; border:0; }
 </style>
 </head>
 <body>
@@ -89,6 +91,7 @@
                 stroke-width="4" stroke-dasharray="578" stroke-dashoffset="0" stroke-linecap="round"/>
       </svg>
     </div>
+    <div id="yt-wrap" class="hidden"><div id="yt-player"></div></div>
     <div id="progress-wrap">
       <span id="time-cur" class="time">0:00</span>
       <div id="bar"><div></div></div>
@@ -112,6 +115,13 @@
     <div class="menu-row">
       <button class="menu-opt active" data-group="mode" data-val="30s">30 Sek.</button>
       <button class="menu-opt" data-group="mode" data-val="full">Alles</button>
+    </div>
+  </div>
+  <div class="menu-section">
+    <div class="menu-label">Vorschau-Quelle</div>
+    <div class="menu-row">
+      <button class="menu-opt active" data-group="source" data-val="preview">Deezer/Apple</button>
+      <button class="menu-opt" data-group="source" data-val="youtube">YouTube</button>
     </div>
   </div>
   <div class="menu-section">
@@ -165,7 +175,8 @@ const audio = $('audio');
 const cache = {};          // Kartennummer -> Vorschau-URL (oder null)
 let current = null;        // aktuelle Kartennummer
 let stream = null, scanning = false;
-let mode = '30s', speed = 1, edition = 'de01';
+let mode = '30s', speed = 1, edition = 'de01', source = 'preview';
+let ytPlayer = null, ytApiReady = false, ytTimer = null, ytPendingInit = null;
 
 function show(view) {
   $('home').classList.toggle('hidden', view !== 'home');
@@ -225,6 +236,58 @@ async function findPreview(no) {
   return (cache[no] = null);
 }
 
+// ---------- YouTube IFrame API ----------
+function loadYTApi() {
+  if (window.YT || document.getElementById('yt-api')) return;
+  const s = document.createElement('script');
+  s.id = 'yt-api';
+  s.src = 'https://www.youtube.com/iframe_api';
+  document.head.appendChild(s);
+}
+window.onYouTubeIframeAPIReady = () => {
+  ytApiReady = true;
+  if (ytPendingInit) { ytPendingInit(); ytPendingInit = null; }
+};
+function clearYTTimer() { if (ytTimer) { clearInterval(ytTimer); ytTimer = null; } }
+function startYTProgress() {
+  clearYTTimer();
+  ytTimer = setInterval(() => {
+    if (!ytPlayer || typeof ytPlayer.getCurrentTime !== 'function') return;
+    const cur = ytPlayer.getCurrentTime();
+    const dur = mode === '30s' ? 30 : (ytPlayer.getDuration() || 30);
+    const pct = Math.min(cur / dur, 1);
+    $('bar').firstElementChild.style.width = (pct * 100) + '%';
+    $('time-cur').textContent = fmt(cur);
+    $('time-rem').textContent = fmt(dur - cur);
+    $('ring-fill').style.strokeDashoffset = CIRC * pct;
+    if (mode === '30s' && cur >= 30) { ytPlayer.pauseVideo(); clearYTTimer(); }
+  }, 250);
+}
+function initYTPlayer(videoId) {
+  const doInit = () => {
+    if (ytPlayer) {
+      ytPlayer.loadVideoById(videoId);
+      startYTProgress();
+    } else {
+      ytPlayer = new YT.Player('yt-player', {
+        videoId,
+        playerVars: { autoplay: 1, rel: 0, modestbranding: 1 },
+        events: {
+          onReady: e => { e.target.playVideo(); startYTProgress(); acquireWakeLock(); },
+          onStateChange: e => {
+            if (e.data === YT.PlayerState.PLAYING) acquireWakeLock();
+            if (e.data === YT.PlayerState.PAUSED || e.data === YT.PlayerState.ENDED) {
+              clearYTTimer(); releaseWakeLock();
+            }
+          }
+        }
+      });
+    }
+  };
+  if (ytApiReady) doInit();
+  else { loadYTApi(); ytPendingInit = doInit; }
+}
+
 // ---------- Abspielen ----------
 function setPlayIcon() {
   $('play').textContent = audio.paused ? '▶' : '❚❚';
@@ -276,8 +339,23 @@ async function loadCard(no) {
   $('ring-fill').style.strokeDashoffset = '0';
   localStorage.setItem('lastCard', no);
   audio.pause();
+  clearYTTimer();
+  if (ytPlayer && source !== 'youtube' && typeof ytPlayer.pauseVideo === 'function') ytPlayer.pauseVideo();
+  $('play-wrap').classList.toggle('hidden', source === 'youtube');
+  $('yt-wrap').classList.toggle('hidden', source !== 'youtube');
   const btn = $('play');
   btn.classList.add('loading'); btn.textContent = 'lädt…'; btn.disabled = true;
+
+  if (source === 'youtube') {
+    btn.classList.remove('loading'); btn.disabled = false;
+    const ytId = YT_LINKS[no];
+    if (!ytId) {
+      $('msg').textContent = 'Kein YouTube-Link für diese Karte.';
+      return;
+    }
+    initYTPlayer(ytId);
+    return;
+  }
 
   if (mode === 'full') {
     btn.classList.remove('loading'); btn.disabled = false;
@@ -308,7 +386,11 @@ $('play').onclick = () => {
   if (!audio.src || $('play').disabled) return;
   audio.paused ? audio.play().catch(() => {}) : audio.pause();
 };
-$('restart').onclick = () => { if (audio.src) { audio.currentTime = 0; audio.play().catch(() => {}); } };
+$('restart').onclick = () => {
+  if (source === 'youtube' && ytPlayer && typeof ytPlayer.seekTo === 'function') {
+    clearYTTimer(); ytPlayer.seekTo(0, true); ytPlayer.playVideo(); startYTProgress();
+  } else if (audio.src) { audio.currentTime = 0; audio.play().catch(() => {}); }
+};
 $('showBtn').onclick = () => $('reveal').classList.toggle('hidden');
 $('fallback').onclick = () => {
   const s = SONGS[current];
@@ -399,6 +481,11 @@ document.querySelectorAll('.menu-opt').forEach(btn => {
     if (g === 'speed') { speed = parseFloat(v); if (!audio.paused) audio.playbackRate = speed; }
     if (g === 'theme') { document.documentElement.classList.toggle('light', v === 'light'); localStorage.setItem('theme', v); }
     if (g === 'edition') { edition = v; localStorage.setItem('edition', v); }
+    if (g === 'source') {
+      source = v; localStorage.setItem('source', v);
+      if (v !== 'youtube' && ytPlayer && typeof ytPlayer.pauseVideo === 'function') { ytPlayer.pauseVideo(); clearYTTimer(); }
+      if (current) loadCard(current);
+    }
     menuPanel.classList.add('hidden');
   };
 });
@@ -422,6 +509,14 @@ if (localStorage.getItem('theme') === 'light') {
   document.documentElement.classList.add('light');
   document.querySelector('.menu-opt[data-group="theme"][data-val="light"]').classList.add('active');
   document.querySelector('.menu-opt[data-group="theme"][data-val="dark"]').classList.remove('active');
+}
+
+// Vorschau-Quelle wiederherstellen
+const _source = localStorage.getItem('source');
+if (_source && _source !== 'preview') {
+  source = _source;
+  document.querySelector(`.menu-opt[data-group="source"][data-val="${_source}"]`).classList.add('active');
+  document.querySelector('.menu-opt[data-group="source"][data-val="preview"]').classList.remove('active');
 }
 
 // Edition wiederherstellen
