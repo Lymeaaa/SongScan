@@ -490,9 +490,7 @@ function tick(ts) {
 
 // ---------- Hamburger-Menü ----------
 const menuBtn = $('menu-btn'), menuPanel = $('menu-panel');
-menuBtn.onclick = e => { e.stopPropagation(); menuPanel.classList.toggle('hidden'); };
-document.addEventListener('click', () => menuPanel.classList.add('hidden'));
-menuPanel.addEventListener('click', e => e.stopPropagation());
+menuBtn.onclick = () => menuPanel.classList.toggle('hidden');
 document.querySelectorAll('.menu-opt').forEach(btn => {
   btn.onclick = () => {
     const g = btn.dataset.group, v = btn.dataset.val;
@@ -507,7 +505,6 @@ document.querySelectorAll('.menu-opt').forEach(btn => {
       if (v !== 'youtube' && mode !== 'full' && ytPlayer && typeof ytPlayer.pauseVideo === 'function') { ytPlayer.pauseVideo(); clearYTTimer(); }
       if (current) loadCard(current);
     }
-    menuPanel.classList.add('hidden');
   };
 });
 
