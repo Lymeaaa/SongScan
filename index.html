@@ -56,18 +56,25 @@
     background:#1a1a1a; color:var(--fg); min-width:0; }
   #manual button { width:auto; padding:12px 16px; font-size:16px; }
   #msg { color:#ffb74d; font-size:15px; min-height:20px; max-width:320px; }
-  #menu-btn { position:fixed; top:14px; right:14px; z-index:100; background:var(--card); border:0;
-    border-radius:10px; width:44px; height:44px; font-size:20px; color:var(--fg); cursor:pointer;
-    display:flex; align-items:center; justify-content:center; }
-  #menu-panel { position:fixed; top:64px; right:14px; z-index:99; background:#222; border-radius:14px;
-    padding:16px; min-width:190px; box-shadow:0 4px 24px rgba(0,0,0,.55); }
-  .menu-section { margin-bottom:14px; }
-  .menu-section:last-child { margin-bottom:0; }
-  .menu-label { font-size:11px; color:var(--mute); letter-spacing:1px; text-transform:uppercase; margin-bottom:8px; }
-  .menu-row { display:flex; gap:8px; }
-  .menu-opt { flex:1; padding:10px; font-size:15px; border-radius:10px; background:var(--card);
-    color:var(--mute); border:0; cursor:pointer; font:inherit; font-weight:600; }
-  .menu-opt.active { background:var(--acc); color:#fff; }
+  #menu-btn { position:fixed; top:14px; right:14px; z-index:100; background:rgba(40,40,40,.9); border:0;
+    border-radius:12px; width:44px; height:44px; font-size:18px; color:var(--fg); cursor:pointer;
+    display:flex; align-items:center; justify-content:center; backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); }
+  #menu-panel { position:fixed; top:64px; right:14px; z-index:99;
+    background:rgba(24,24,24,.96); border-radius:20px;
+    padding:18px 16px; min-width:210px;
+    box-shadow:0 12px 40px rgba(0,0,0,.7);
+    border:1px solid rgba(255,255,255,.07);
+    backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px); }
+  .menu-section { padding-bottom:14px; margin-bottom:14px; border-bottom:1px solid rgba(255,255,255,.06); }
+  .menu-section:last-child { padding-bottom:0; margin-bottom:0; border-bottom:0; }
+  .menu-label { font-size:10px; color:var(--mute); letter-spacing:.1em; text-transform:uppercase;
+    margin-bottom:8px; font-weight:600; }
+  .menu-row { display:flex; gap:0; background:rgba(0,0,0,.35); border-radius:10px; padding:3px; }
+  .menu-opt { flex:1; padding:8px 6px; font-size:14px; border-radius:7px; background:transparent;
+    color:var(--mute); border:0; cursor:pointer; font:inherit; font-weight:500;
+    transition:background .15s, color .15s, box-shadow .15s; }
+  .menu-opt.active { background:rgba(255,255,255,.1); color:var(--fg); font-weight:600;
+    box-shadow:0 1px 4px rgba(0,0,0,.35); }
   #yt-wrap { position:relative; width:100%; max-width:320px; border-radius:14px; overflow:hidden; aspect-ratio:16/9; background:#000; }
   #yt-wrap iframe { width:100% !important; height:100% !important; display:block; border:0; }
   #yt-cover { position:absolute; inset:0; background:var(--bg); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; }
@@ -127,7 +134,7 @@
   <div class="menu-section">
     <div class="menu-label">Vorschau-Quelle</div>
     <div class="menu-row">
-      <button class="menu-opt active" data-group="source" data-val="preview">Deezer/Apple</button>
+      <button class="menu-opt active" data-group="source" data-val="preview">Audio</button>
       <button class="menu-opt" data-group="source" data-val="youtube">YouTube</button>
     </div>
   </div>
@@ -282,9 +289,13 @@ function initYTPlayer(videoId) {
         events: {
           onReady: e => { e.target.playVideo(); startYTProgress(); acquireWakeLock(); },
           onStateChange: e => {
-            if (e.data === YT.PlayerState.PLAYING) acquireWakeLock();
+            if (e.data === YT.PlayerState.PLAYING) {
+              acquireWakeLock();
+              $('play').textContent = '❚❚'; $('play').classList.remove('loading'); $('play').disabled = false;
+            }
             if (e.data === YT.PlayerState.PAUSED || e.data === YT.PlayerState.ENDED) {
               clearYTTimer(); releaseWakeLock();
+              $('play').textContent = '▶';
             }
           }
         }
@@ -350,7 +361,7 @@ async function loadCard(no) {
   clearYTTimer();
   if (ytPlayer && typeof ytPlayer.pauseVideo === 'function') ytPlayer.pauseVideo();
   const useYT = source === 'youtube' || mode === 'full';
-  $('play-wrap').classList.toggle('hidden', useYT);
+  $('play-wrap').classList.remove('hidden');
   $('yt-wrap').classList.toggle('hidden', !useYT);
   const btn = $('play');
   btn.classList.add('loading'); btn.textContent = 'lädt…'; btn.disabled = true;
@@ -383,6 +394,11 @@ async function loadCard(no) {
 }
 
 $('play').onclick = () => {
+  const useYT = source === 'youtube' || mode === 'full';
+  if (useYT && ytPlayer && typeof ytPlayer.getPlayerState === 'function') {
+    ytPlayer.getPlayerState() === YT.PlayerState.PLAYING ? ytPlayer.pauseVideo() : ytPlayer.playVideo();
+    return;
+  }
   if (!audio.src || $('play').disabled) return;
   audio.paused ? audio.play().catch(() => {}) : audio.pause();
 };
