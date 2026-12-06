@@ -68,8 +68,12 @@
   .menu-opt { flex:1; padding:10px; font-size:15px; border-radius:10px; background:var(--card);
     color:var(--mute); border:0; cursor:pointer; font:inherit; font-weight:600; }
   .menu-opt.active { background:var(--acc); color:#fff; }
-  #yt-wrap { width:100%; max-width:320px; border-radius:14px; overflow:hidden; aspect-ratio:16/9; background:#000; }
+  #yt-wrap { position:relative; width:100%; max-width:320px; border-radius:14px; overflow:hidden; aspect-ratio:16/9; background:#000; }
   #yt-wrap iframe { width:100% !important; height:100% !important; display:block; border:0; }
+  #yt-cover { position:absolute; inset:0; background:var(--bg); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; }
+  #yt-cover .yt-note { font-size:48px; animation:pulse 1.4s ease-in-out infinite; }
+  #yt-cover .yt-hint { font-size:13px; color:var(--mute); }
+  @keyframes pulse { 0%,100%{opacity:.4;transform:scale(.92)} 50%{opacity:1;transform:scale(1)} }
 </style>
 </head>
 <body>
@@ -91,7 +95,10 @@
                 stroke-width="4" stroke-dasharray="578" stroke-dashoffset="0" stroke-linecap="round"/>
       </svg>
     </div>
-    <div id="yt-wrap" class="hidden"><div id="yt-player"></div></div>
+    <div id="yt-wrap" class="hidden">
+      <div id="yt-player"></div>
+      <div id="yt-cover"><div class="yt-note">♪</div><div class="yt-hint">Auflösen zum Anzeigen</div></div>
+    </div>
     <div id="progress-wrap">
       <span id="time-cur" class="time">0:00</span>
       <div id="bar"><div></div></div>
@@ -329,6 +336,7 @@ async function loadCard(no) {
   show('player');
   $('cardno').textContent = 'KARTE ' + parseInt(no, 10);
   $('reveal').classList.add('hidden');
+  $('yt-cover').classList.remove('hidden');
   $('reveal').querySelector('.t').textContent = song.t;
   $('reveal').querySelector('.a').textContent = song.a;
   $('fallback').classList.add('hidden');
@@ -383,7 +391,10 @@ $('restart').onclick = () => {
     clearYTTimer(); ytPlayer.seekTo(0, true); ytPlayer.playVideo(); startYTProgress();
   } else if (audio.src) { audio.currentTime = 0; audio.play().catch(() => {}); }
 };
-$('showBtn').onclick = () => $('reveal').classList.toggle('hidden');
+$('showBtn').onclick = () => {
+  const nowHidden = $('reveal').classList.toggle('hidden');
+  $('yt-cover').classList.toggle('hidden', !nowHidden);
+};
 $('fallback').onclick = () => {
   const s = SONGS[current];
   const ytId = YT_LINKS[current];
